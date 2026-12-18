@@ -35,7 +35,7 @@ namespace EasyRedeemer;
 ///   NOTE: ASF is a trimmed build, so only plain, common framework calls are used on purpose.
 /// </summary>
 [Export(typeof(IPlugin))]
-internal sealed class EasyRedeemer : IBotCommand2 {
+internal sealed class EasyRedeemer : IBotCommand {
 	// Small pause between redeem attempts so we do not hammer Steam.
 	private const int DelayBetweenAttemptsMs = 1500;
 
@@ -72,13 +72,13 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 
 	public Version Version => typeof(EasyRedeemer).Assembly.GetName().Version ?? new Version(1, 0, 0, 0);
 
-	public Task OnLoaded() {
+	public Task OnLoaded(CancellationToken cancellationToken = default) {
 		ASF.ArchiLogger.LogGenericInfo($"{Name} {Version} loaded. Command: ezr (or ezredeem) with file, failed, purge");
 
 		return Task.CompletedTask;
 	}
 
-	public async Task<string?> OnBotCommand(Bot bot, EAccess access, string message, string[] args, ulong steamID = 0) {
+	public async Task<string?> OnBotCommand(Bot bot, EBotUserAccess access, string message, string[] args, ulong steamID = 0, CancellationToken cancellationToken = default) {
 		if (args.Length == 0) {
 			return null;
 		}
@@ -89,7 +89,7 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 			return null; // Not our command, let ASF handle it
 		}
 
-		if (access < EAccess.Master) {
+		if (access < EBotUserAccess.Master) {
 			return "Access denied: this command needs Master permission.";
 		}
 
@@ -102,7 +102,7 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 				return await ShowFailed(args.Length > 2 ? args[2] : null).ConfigureAwait(false);
 
 			case "PURGE":
-				if (access < EAccess.Owner) {
+				if (access < EBotUserAccess.Owner) {
 					return "Access denied: purge needs Owner permission.";
 				}
 
@@ -118,7 +118,7 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 
 	// ---------------------------------------------------------------- redeeming
 
-	private static async Task<string> RedeemInline(EAccess access, string[] args) {
+	private static async Task<string> RedeemInline(EBotUserAccess access, string[] args) {
 		if (args.Length < 3) {
 			return Usage;
 		}
@@ -137,7 +137,7 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 		return await Run(access, args[1], pairs, problems).ConfigureAwait(false);
 	}
 
-	private static async Task<string> RedeemFromFile(EAccess access, string[] args) {
+	private static async Task<string> RedeemFromFile(EBotUserAccess access, string[] args) {
 		if (args.Length < 3) {
 			return Usage;
 		}
@@ -231,7 +231,7 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 		return problems.Count > 0 ? text + "\n" + string.Join('\n', problems) : text;
 	}
 
-	private static async Task<string> Run(EAccess access, string botSelector, List<(uint AppID, string Key)> pairs, List<string> problems) {
+	private static async Task<string> Run(EBotUserAccess access, string botSelector, List<(uint AppID, string Key)> pairs, List<string> problems) {
 		HashSet<Bot>? bots = Bot.GetBots(botSelector);
 
 		if ((bots == null) || (bots.Count == 0)) {
@@ -295,7 +295,7 @@ internal sealed class EasyRedeemer : IBotCommand2 {
 		return true;
 	}
 
-	private static async Task<string> RedeemAll(EAccess access, List<Bot> bots, List<(uint AppID, string Key)> pairs, List<FailedEntry> failed, List<string> succeeded) {
+	private static async Task<string> RedeemAll(EBotUserAccess access, List<Bot> bots, List<(uint AppID, string Key)> pairs, List<FailedEntry> failed, List<string> succeeded) {
 		StringBuilder report = new();
 		List<(uint AppID, string Key)> pending = new();
 
